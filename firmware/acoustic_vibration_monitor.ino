@@ -1,6 +1,6 @@
 /*
  * =========================================================================================
- * PROJECT: IoT Acoustic & Vibration Alert System (Industry 4.0 - Option B)
+ * PROJECT: IoT Acoustic & Vibration Alert System
  * TARGET HARDWARE: NodeMCU v3 / Amica (ESP8266 ESP-12E)
  * DUAL-PROTOCOL ARCHITECTURE:
  *   1. MQTT: Low-latency telemetry (<prefix>/telemetry) and bidirectional control (<prefix>/control)
@@ -29,7 +29,7 @@ const char* WIFI_PASSWORD        = "YOUR_WIFI_PASSWORD";         // Replace with
 // MQTT Broker Configuration (Default: HiveMQ Public Broker)
 const char* MQTT_BROKER          = "broker.hivemq.com";
 const uint16_t MQTT_PORT         = 1883;
-const char* MQTT_TOPIC_PREFIX    = "nhce/ind4/optionb/node01";   // Change to your unique group/device topic
+const char* MQTT_TOPIC_PREFIX    = "iot/acoustic-vibration/node01"; // Change to your unique group/device topic
 
 // ThingSpeak Cloud Logging Configuration
 const char* THINGSPEAK_API_KEY   = "YOUR_THINGSPEAK_WRITE_API_KEY"; // 16-character Write API Key
@@ -107,7 +107,7 @@ void setup() {
   delay(100); // Brief hardware UART settling delay
   Serial.println();
   Serial.println(F("=================================================="));
-  Serial.println(F(" IoT Acoustic & Vibration Alert System (Option B) "));
+  Serial.println(F(" IoT Acoustic & Vibration Alert System "));
   Serial.println(F(" NodeMCU ESP8266 Dual-Protocol Industrial Firmware"));
   Serial.println(F("=================================================="));
 
@@ -298,7 +298,7 @@ void checkNetworkConnections() {
     Serial.println(F("[MQTT] Disconnected. Attempting broker connection..."));
     
     // Generate randomized Client ID to prevent collision on public broker
-    String clientId = "ESP8266-OptionB-" + String(ESP.getChipId(), HEX) + "-" + String(random(1000, 9999));
+    String clientId = "ESP8266-Node01-" + String(ESP.getChipId(), HEX) + "-" + String(random(1000, 9999));
     
     // Last Will and Testament (LWT) published automatically if node crashes/disconnects
     const char* willTopic = topicStatus;

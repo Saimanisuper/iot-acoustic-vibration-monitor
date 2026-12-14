@@ -1,4 +1,4 @@
-# Industrial Acoustic & Vibration Condition Monitoring System (Option B)
+# Industrial Acoustic & Vibration Condition Monitoring System
 
 A production-ready IoT condition monitoring system built for **NodeMCU v2 (ESP8266 ESP-12E)** using **PlatformIO**. The system combines deterministic **20 Hz local edge-safety latching** (independent of Wi-Fi/MQTT), **1 Hz real-time MQTT telemetry & bidirectional control** over WebSockets, and **16-second historical HTTP REST logging** to **ThingSpeak**.
 
@@ -33,8 +33,8 @@ flowchart TD
     end
 
     subgraph NET["Dual-Protocol Cloud & Control Layer"]
-        EDGE -- "MQTT Pub every 1,000 ms\nnhce/ind4/optionb/telemetry" --> BROKER["HiveMQ Broker (TCP 1883 / WSS 8884)"]
-        BROKER -- "MQTT Sub\nnhce/ind4/optionb/control" --> EDGE
+        EDGE -- "MQTT Pub every 1,000 ms\niot/acoustic-vibration/node01/telemetry" --> BROKER["HiveMQ Broker (TCP 1883 / WSS 8884)"]
+        BROKER -- "MQTT Sub\niot/acoustic-vibration/node01/control" --> EDGE
         EDGE -- "HTTP GET every 16,000 ms\nfield1, field2, field3" --> TS["ThingSpeak REST API"]
     end
 
@@ -143,7 +143,7 @@ On boot, the NodeMCU attempts Wi-Fi for up to **8 seconds**. If Wi-Fi is unavail
 
 ## 7. MQTT Payload & Control Command Reference
 
-### Telemetry Topic: `nhce/ind4/optionb/telemetry` (NodeMCU → Dashboard, 1 Hz)
+### Telemetry Topic: `iot/acoustic-vibration/node01/telemetry` (NodeMCU → Dashboard, 1 Hz)
 ```json
 {
   "sound": 0,
@@ -156,7 +156,7 @@ On boot, the NodeMCU attempts Wi-Fi for up to **8 seconds**. If Wi-Fi is unavail
 }
 ```
 
-### Control Topic: `nhce/ind4/optionb/control` (Dashboard → NodeMCU)
+### Control Topic: `iot/acoustic-vibration/node01/control` (Dashboard → NodeMCU)
 | Command | JSON Payload | Action on ESP8266 |
 | :--- | :--- | :--- |
 | **Silence Alarm** | `{"command": "SILENCE"}` | Clears `alertLatched = false` and sets `D4` `HIGH` (`D2` `LOW`) |

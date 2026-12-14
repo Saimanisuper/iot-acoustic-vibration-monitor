@@ -1,6 +1,6 @@
-# IoT Acoustic & Vibration Alert System (Industry 4.0 — Option B)
+# IoT Acoustic & Vibration Alert System
 
-An end-to-end industrial condition monitoring system built on the **NodeMCU (ESP8266 ESP-12E)** microcontroller. The system demonstrates a **dual-protocol IoT architecture** combining **MQTT** for low-latency bidirectional telemetry/control, **HTTP REST** for persistent cloud logging to **ThingSpeak**, and **Edge Autonomy** for deterministic local safety alerting.
+An end-to-end condition monitoring system built on the **NodeMCU (ESP8266 ESP-12E)** microcontroller. The system demonstrates a **dual-protocol IoT architecture** combining **MQTT** for low-latency bidirectional telemetry/control, **HTTP REST** for persistent cloud logging to **ThingSpeak**, and **Edge Autonomy** for deterministic local safety alerting.
 
 ---
 
@@ -8,7 +8,7 @@ An end-to-end industrial condition monitoring system built on the **NodeMCU (ESP
 1. [System Architecture Overview](#1-system-architecture-overview)
 2. [Hardware Pinout & Circuit Wiring](#2-hardware-pinout--circuit-wiring)
 3. [Dual-Protocol Justification & Technical Comparison](#3-dual-protocol-justification--technical-comparison)
-4. [Edge Autonomy & Viva Defense Answers](#4-edge-autonomy--viva-defense-answers)
+4. [Edge Autonomy & Architecture Rationale](#4-edge-autonomy--architecture-rationale)
 5. [Firmware Setup & Arduino IDE Guide](#5-firmware-setup--arduino-ide-guide)
 6. [ThingSpeak Cloud Setup Guide](#6-thingspeak-cloud-setup-guide)
 7. [Dashboard Operation & Live Telemetry](#7-dashboard-operation--live-telemetry)
@@ -114,9 +114,9 @@ The system pairs **MQTT** and **HTTP** to exploit the complementary strengths of
 
 ---
 
-## 4. Edge Autonomy & Viva Defense Answers
+## 4. Edge Autonomy & Architecture Rationale
 
-### Core Viva Question:
+### Design Question:
 > *"Why must the local buzzer/LED alerting execute autonomously on the NodeMCU independent of Wi-Fi, MQTT broker, or dashboard connectivity, while cloud logging is delay-tolerant?"*
 
 ### Comprehensive Direct Answer:
@@ -184,7 +184,7 @@ const char* WIFI_SSID         = "Your_2.4GHz_WiFi_SSID";
 const char* WIFI_PASSWORD     = "Your_WiFi_Password";
 const char* MQTT_BROKER       = "broker.hivemq.com";
 const uint16_t MQTT_PORT      = 1883;
-const char* MQTT_TOPIC_PREFIX = "nhce/ind4/optionb/node01";   // Use a unique name
+const char* MQTT_TOPIC_PREFIX = "iot/acoustic-vibration/node01"; // Use a unique name
 const char* THINGSPEAK_API_KEY= "YOUR_WRITE_API_KEY";        // 16-char ThingSpeak Key
 ```
 Click **Upload** to compile and flash the firmware.

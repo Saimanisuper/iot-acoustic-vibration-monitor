@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Edge Node Simulator for ConditionGuard 4.0 (Industry 4.0 - Option B)
+Edge Node Simulator for ConditionGuard 4.0
 Simulates the ESP8266 NodeMCU firmware over MQTT (broker.hivemq.com:1883)
 and ThingSpeak HTTP REST API (16-second interval), matching dashboard/index.html.
 
@@ -31,7 +31,7 @@ MQTT_BROKER = "broker.hivemq.com"
 MQTT_PORT = 1883
 MQTT_WSS_PORT = 8884
 MQTT_WSS_PATH = "/mqtt"
-TOPIC_PREFIX = "nhce/ind4/optionb/node01"
+TOPIC_PREFIX = "iot/acoustic-vibration/node01"
 TOPIC_TELEMETRY = f"{TOPIC_PREFIX}/telemetry"
 TOPIC_CONTROL = f"{TOPIC_PREFIX}/control"
 TOPIC_STATUS = f"{TOPIC_PREFIX}/status"
@@ -300,9 +300,9 @@ def main() -> None:
     stop_event = threading.Event()
     connected_flag = threading.Event()
 
-    client_id = f"sim-optionb-{random.randint(10000, 99999)}"
+    client_id = f"sim-node01-{random.randint(10000, 99999)}"
     print("=================================================================")
-    print(" ConditionGuard 4.0 — Edge Node Simulator (Industry 4.0 Option B)")
+    print(" ConditionGuard 4.0 — Edge Node Simulator")
     print("=================================================================")
     print(f" Broker:     {MQTT_BROKER}")
     print(f" Telemetry:  {TOPIC_TELEMETRY} (1.0 Hz)")

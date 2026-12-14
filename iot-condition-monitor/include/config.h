@@ -14,10 +14,10 @@ constexpr char WIFI_PASSWORD[] = "YOUR_WIFI_PASSWORD";
 // =============================================================================
 constexpr char     MQTT_BROKER[]       = "broker.hivemq.com";
 constexpr uint16_t MQTT_PORT           = 1883;
-constexpr char     MQTT_TOPIC_PREFIX[] = "nhce/ind4/optionb/node01";
-constexpr char     TOPIC_TELEMETRY[]   = "nhce/ind4/optionb/node01/telemetry";
-constexpr char     TOPIC_CONTROL[]     = "nhce/ind4/optionb/node01/control";
-constexpr char     TOPIC_STATUS[]      = "nhce/ind4/optionb/node01/status";
+constexpr char     MQTT_TOPIC_PREFIX[] = "iot/acoustic-vibration/node01";
+constexpr char     TOPIC_TELEMETRY[]   = "iot/acoustic-vibration/node01/telemetry";
+constexpr char     TOPIC_CONTROL[]     = "iot/acoustic-vibration/node01/control";
+constexpr char     TOPIC_STATUS[]      = "iot/acoustic-vibration/node01/status";
 
 // Default runtime acoustic threshold (0 - 1023)
 constexpr int      DEFAULT_SOUND_THRESHOLD = 600;

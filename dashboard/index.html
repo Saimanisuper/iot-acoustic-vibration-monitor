@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IoT Acoustic & Vibration Monitor | Industry 4.0 Dashboard</title>
+  <title>IoT Acoustic & Vibration Monitor | Live Dashboard</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -86,7 +86,7 @@
         <div>
           <div class="flex items-center space-x-2">
             <h1 class="text-lg font-bold tracking-tight text-white">ConditionGuard 4.0</h1>
-            <span class="px-2 py-0.5 text-xs font-semibold bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 rounded-full">Option B</span>
+            <span class="px-2 py-0.5 text-xs font-semibold bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 rounded-full">ESP8266</span>
           </div>
           <p class="text-xs text-slate-400">IoT Acoustic & Vibration Edge Alerting System | NodeMCU ESP8266</p>
         </div>
@@ -136,7 +136,7 @@
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Device Topic Prefix</label>
-          <input type="text" id="topicPrefix" value="nhce/ind4/optionb/node01" 
+          <input type="text" id="topicPrefix" value="iot/acoustic-vibration/node01" 
                  class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 transition">
         </div>
         <div>
@@ -382,7 +382,7 @@
 
         <div class="text-[11px] text-slate-500 pt-3 border-t border-slate-800">
           <span class="font-medium text-slate-400">MQTT Control Topic:</span>
-          <code id="activeControlTopicDisplay" class="text-cyan-400 block truncate">nhce/ind4/optionb/node01/control</code>
+          <code id="activeControlTopicDisplay" class="text-cyan-400 block truncate">iot/acoustic-vibration/node01/control</code>
         </div>
       </div>
     </div>
@@ -465,7 +465,7 @@
   <!-- ================= FOOTER ================= -->
   <footer class="bg-slate-900 border-t border-slate-800 px-4 lg:px-8 py-3 text-center text-xs text-slate-500">
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span>Industry 4.0 Condition Monitoring System | NHCE Assignment Option B</span>
+      <span>ConditionGuard 4.0 | Acoustic &amp; Vibration Condition Monitoring System</span>
       <span>Dual Protocol Architecture: MQTT (1000ms WebSocket) + HTTP (16000ms ThingSpeak REST)</span>
     </div>
   </footer>
@@ -486,7 +486,7 @@
     // Default configuration values
     const config = {
       brokerUrl: localStorage.getItem('cfg_brokerUrl') || 'wss://broker.hivemq.com:8884/mqtt',
-      topicPrefix: localStorage.getItem('cfg_topicPrefix') || 'nhce/ind4/optionb/node01',
+      topicPrefix: localStorage.getItem('cfg_topicPrefix') || 'iot/acoustic-vibration/node01',
       tsChannelId: localStorage.getItem('cfg_tsChannelId') || '',
       tsReadKey: localStorage.getItem('cfg_tsReadKey') || ''
     };
@@ -1092,7 +1092,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `IoT_OptionB_Alert_Log_${new Date().toISOString().slice(0,10)}.csv`;
+      a.download = `IoT_Acoustic_Vibration_Alert_Log_${new Date().toISOString().slice(0,10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }

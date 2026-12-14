@@ -49,7 +49,7 @@ void setup() {
   Serial.begin(115200);
   Serial.println();
   Serial.println(F("============================================================"));
-  Serial.println(F(" Industrial Acoustic & Vibration Condition Monitor (Opt B)"));
+  Serial.println(F(" Industrial Acoustic & Vibration Condition Monitor"));
   Serial.println(F(" Target: NodeMCU v2 (ESP8266 ESP-12E) | PlatformIO Firmware"));
   Serial.println(F("============================================================"));
 
@@ -229,7 +229,7 @@ void handleNetworkMaintenance() {
 
   if (!mqttClient.connected()) {
     char clientId[40];
-    snprintf(clientId, sizeof(clientId), "esp8266-optb-%06lx-%04lu",
+    snprintf(clientId, sizeof(clientId), "esp8266-node01-%06lx-%04lu",
              static_cast<unsigned long>(ESP.getChipId()),
              static_cast<unsigned long>(random(1000, 9999)));
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Industrial Condition Monitor | Option B (ESP8266)</title>
+  <title>Industrial Condition Monitor | ESP8266</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -652,7 +652,7 @@
         <div class="brand-mark">I4.0</div>
         <div>
           <div class="brand-title">Industrial Acoustic &amp; Vibration Monitor</div>
-          <div class="brand-sub">Option B | ESP8266 NodeMCU Dual-Protocol Telemetry &amp; Edge Safety</div>
+          <div class="brand-sub">ESP8266 NodeMCU Dual-Protocol Telemetry &amp; Edge Safety</div>
         </div>
       </div>
 
@@ -677,11 +677,11 @@
         </div>
         <div class="field">
           <label for="topicTelemetry">Telemetry Topic</label>
-          <input id="topicTelemetry" type="text" value="nhce/ind4/optionb/telemetry">
+          <input id="topicTelemetry" type="text" value="iot/acoustic-vibration/node01/telemetry">
         </div>
         <div class="field">
           <label for="topicControl">Control Topic</label>
-          <input id="topicControl" type="text" value="nhce/ind4/optionb/control">
+          <input id="topicControl" type="text" value="iot/acoustic-vibration/node01/control">
         </div>
         <div class="btn-row">
           <button id="btnConnect" class="btn-primary" onclick="reconnectWithConfig()">Reconnect</button>
@@ -857,7 +857,7 @@
   </main>
 
   <footer>
-    Industry 4.0 Condition Monitoring System (Option B) &mdash; NodeMCU ESP8266 | MQTT over WSS + ThingSpeak HTTP REST
+    IoT Condition Monitoring System &mdash; NodeMCU ESP8266 | MQTT over WSS + ThingSpeak HTTP REST
   </footer>
 
   <script>

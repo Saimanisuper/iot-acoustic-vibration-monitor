@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Streamlit Cloud & Edge Data Simulator Frontend (ConditionGuard 4.0 - Option B)
+Streamlit Cloud & Edge Data Simulator Frontend (ConditionGuard 4.0)
 Interactively simulates acoustic & vibration telemetry streaming to:
   1. HiveMQ MQTT Broker (1 Hz telemetry + bidirectional control with dashboard/index.html)
   2. ThingSpeak Cloud REST API (16-second rate-limited historical logging + manual trigger)
