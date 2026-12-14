@@ -1,0 +1,16 @@
+# PlatformIO build artifacts & dependencies
+.pio/
+**/.pio/
+
+# Python cache & virtual environments
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

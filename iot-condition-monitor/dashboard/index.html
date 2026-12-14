@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Industrial Condition Monitor | Option B (ESP8266)</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg-body: #090d16;
+      --bg-surface: #111827;
+      --bg-elevated: #1a2334;
+      --border: #263248;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --cyan: #06b6d4;
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.12);
+      --crimson: #ef4444;
+      --crimson-bg: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --radius: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-body);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    .topbar {
+      background: rgba(17, 24, 39, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 0.9rem 1.5rem;
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #06b6d4, #10b981);
+      color: #06131f;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    /* Connection Pill */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.42rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill.connecting {
+      color: var(--amber);
+      background: var(--amber-bg);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .pill.live {
+      color: var(--emerald);
+      background: var(--emerald-bg);
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .pill.live .pill-dot {
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .pill.disconnected {
+      color: var(--crimson);
+      background: var(--crimson-bg);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      flex: 1;
+    }
+
+    /* Connection Settings Bar */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.25rem;
+    }
+
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.85rem;
+      align-items: end;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.35rem;
+    }
+
+    .field input {
+      width: 100%;
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 0.52rem 0.75rem;
+      font-size: 0.82rem;
+      font-family: var(--font-mono);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field input:focus {
+      border-color: var(--cyan);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      cursor: pointer;
+      border: none;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 0.58rem 1rem;
+      transition: transform 0.1s, opacity 0.2s, background-color 0.2s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--cyan);
+      color: #06131f;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #22d3ee;
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #243047;
+    }
+
+    .btn-silence {
+      background: var(--emerald);
+      color: #052e16;
+      width: 100%;
+      padding: 0.72rem 1rem;
+    }
+
+    .btn-silence:hover:not(:disabled) {
+      background: #34d399;
+    }
+
+    .btn-test {
+      background: var(--crimson-bg);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      width: 100%;
+      padding: 0.72rem 1rem;
+    }
+
+    .btn-test:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    /* Heartbeat Timeout Banner */
+    .heartbeat-warning {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: var(--amber-bg);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+      padding: 0.75rem 1.15rem;
+      border-radius: var(--radius);
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .heartbeat-warning.visible {
+      display: flex;
+    }
+
+    /* Full-Width Status Banner */
+    .status-banner {
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      border: 1px solid;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      transition: all 0.25s ease;
+    }
+
+    .status-banner.nominal {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(6, 78, 59, 0.18));
+      border-color: rgba(16, 185, 129, 0.5);
+      box-shadow: 0 0 28px -8px rgba(16, 185, 129, 0.4);
+    }
+
+    .status-banner.alarm {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(127, 29, 29, 0.28));
+      border-color: rgba(239, 68, 68, 0.85);
+      box-shadow: 0 0 32px -4px rgba(239, 68, 68, 0.55);
+      animation: pulseAlarm 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseAlarm {
+      0%, 100% { box-shadow: 0 0 24px -4px rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 38px 2px rgba(239, 68, 68, 0.75); }
+    }
+
+    .banner-left {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .banner-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 1.35rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .nominal .banner-icon {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--emerald);
+    }
+
+    .alarm .banner-icon {
+      background: rgba(239, 68, 68, 0.25);
+      color: #fca5a5;
+    }
+
+    .banner-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .nominal .banner-title { color: #34d399; }
+    .alarm .banner-title { color: #fca5a5; }
+
+    .banner-desc {
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      margin-top: 0.15rem;
+    }
+
+    /* 3-Column Sensor & Control Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .pin-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+    }
+
+    .sensor-state-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.95rem 1rem;
+      border-radius: 10px;
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+
+    .state-label {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .state-normal { color: var(--emerald); }
+    .state-triggered { color: var(--crimson); }
+
+    .state-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.28rem 0.6rem;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .badge-normal {
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-triggered {
+      background: var(--crimson-bg);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.5);
+    }
+
+    /* Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 25px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #334155;
+      transition: 0.25s;
+      border-radius: 999px;
+    }
+
+    .slider::before {
+      position: absolute;
+      content: "";
+      height: 19px;
+      width: 19px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      transition: 0.25s;
+      border-radius: 50%;
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--cyan);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(21px);
+    }
+
+    /* Remote Override Card Metrics */
+    .metrics-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .metric-box {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-top: 0.2rem;
+    }
+
+    .override-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    /* Two-column lower section: Event Log + Raw JSON Inspector */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 1.15rem;
+    }
+
+    @media (max-width: 960px) {
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 290px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-body);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.79rem;
+    }
+
+    th {
+      text-align: left;
+      padding: 0.6rem 0.8rem;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      position: sticky;
+      top: 0;
+    }
+
+    td {
+      padding: 0.58rem 0.8rem;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+
+    .json-pane {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      color: #67e8f9;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 185px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .json-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.45rem;
+    }
+
+    /* ThingSpeak Section */
+    .ts-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+      margin-bottom: 1rem;
+    }
+
+    .ts-controls .field {
+      flex: 1;
+      min-width: 190px;
+    }
+
+    .ts-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .ts-frame-card {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .ts-frame-title {
+      padding: 0.5rem 0.8rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+
+    .ts-frame-card iframe {
+      width: 100%;
+      height: 240px;
+      border: 0;
+      display: block;
+    }
+
+    .ts-placeholder {
+      background: var(--bg-body);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.83rem;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 0.9rem 1.5rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">I4.0</div>
+        <div>
+          <div class="brand-title">Industrial Acoustic &amp; Vibration Monitor</div>
+          <div class="brand-sub">Option B | ESP8266 NodeMCU Dual-Protocol Telemetry &amp; Edge Safety</div>
+        </div>
+      </div>
+
+      <div class="header-status">
+        <span id="packetCounterPill" class="pill" style="color: var(--text-secondary);">Packets: 0</span>
+        <span id="connPill" class="pill connecting">
+          <span class="pill-dot"></span>
+          <span id="connText">CONNECTING</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- MQTT CONNECTION BAR -->
+    <section class="card">
+      <div class="config-grid">
+        <div class="field">
+          <label for="brokerUrl">MQTT WSS Broker URL</label>
+          <input id="brokerUrl" type="text" value="wss://broker.hivemq.com:8884/mqtt">
+        </div>
+        <div class="field">
+          <label for="topicTelemetry">Telemetry Topic</label>
+          <input id="topicTelemetry" type="text" value="nhce/ind4/optionb/telemetry">
+        </div>
+        <div class="field">
+          <label for="topicControl">Control Topic</label>
+          <input id="topicControl" type="text" value="nhce/ind4/optionb/control">
+        </div>
+        <div class="btn-row">
+          <button id="btnConnect" class="btn-primary" onclick="reconnectWithConfig()">Reconnect</button>
+          <button id="btnDisconnect" class="btn-secondary" onclick="disconnectMqtt()">Disconnect</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEARTBEAT TIMEOUT WARNING (>4s without packet) -->
+    <div id="heartbeatBanner" class="heartbeat-warning">
+      <span>HEARTBEAT TIMEOUT WARNING: No telemetry packet received from ESP8266 for over 4 seconds. Edge node may be offline or operating in local-only safety mode.</span>
+      <span id="lastSeenLabel" style="font-family: var(--font-mono); font-size: 0.78rem;"></span>
+    </div>
+
+    <!-- FULL-WIDTH SYSTEM STATUS BANNER -->
+    <section id="statusBanner" class="status-banner nominal">
+      <div class="banner-left">
+        <div id="bannerIcon" class="banner-icon">OK</div>
+        <div>
+          <div id="bannerTitle" class="banner-title">SYSTEM NOMINAL</div>
+          <div id="bannerDesc" class="banner-desc">Acoustic (D5) and vibration (D1) channels are within normal operating state. Edge safety loop active at 20 Hz.</div>
+        </div>
+      </div>
+      <div>
+        <button id="btnBannerSilence" class="btn-silence" onclick="sendSilence()" disabled style="width: auto; padding: 0.65rem 1.25rem;">
+          Silence Latched Alarm
+        </button>
+      </div>
+    </section>
+
+    <!-- SENSOR CARDS & REMOTE OVERRIDE CARD -->
+    <section class="cards-grid">
+
+      <!-- Acoustic Sensor Card (D5 / GPIO 14) -->
+      <article class="card">
+        <div class="card-header">
+          <span class="card-title">Acoustic Sensor (LM393)</span>
+          <span class="pin-tag">D5 / GPIO 14</span>
+        </div>
+        <div class="sensor-state-box">
+          <span id="soundStateText" class="state-label state-normal">NORMAL</span>
+          <span id="soundStateBadge" class="state-badge badge-normal">LOW (0)</span>
+        </div>
+        <div class="toggle-row">
+          <span>Enable Sound Alarm Trigger</span>
+          <label class="switch">
+            <input id="toggleSound" type="checkbox" checked onchange="sendConfigUpdate()">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </article>
+
+      <!-- SW-420 Vibration Sensor Card (D1 / GPIO 5) -->
+      <article class="card">
+        <div class="card-header">
+          <span class="card-title">Vibration Sensor (SW-420)</span>
+          <span class="pin-tag">D1 / GPIO 5</span>
+        </div>
+        <div class="sensor-state-box">
+          <span id="vibStateText" class="state-label state-normal">NORMAL</span>
+          <span id="vibStateBadge" class="state-badge badge-normal">LOW (0)</span>
+        </div>
+        <div class="toggle-row">
+          <span>Enable Vibration Alarm Trigger</span>
+          <label class="switch">
+            <input id="toggleVib" type="checkbox" checked onchange="sendConfigUpdate()">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </article>
+
+      <!-- Remote Override & Diagnostics Card -->
+      <article class="card">
+        <div class="card-header">
+          <span class="card-title">Remote Override &amp; Node Health</span>
+          <span class="pin-tag">D4 / LED_BUILTIN</span>
+        </div>
+        <div class="metrics-pair">
+          <div class="metric-box">
+            <div class="metric-label">Device Uptime</div>
+            <div id="metricUptime" class="metric-val">--:--:--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Wi-Fi RSSI</div>
+            <div id="metricRssi" class="metric-val">-- dBm</div>
+          </div>
+        </div>
+        <div class="override-actions">
+          <button class="btn-silence" onclick="sendSilence()">Silence Latched Alarm</button>
+          <button class="btn-test" onclick="sendTestAlarm()">Test Remote Alarm</button>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- FAULT EVENT LOG & RAW JSON INSPECTOR -->
+    <section class="split-grid">
+      <article class="card">
+        <div class="card-header">
+          <span class="card-title">Fault Transition Event Log</span>
+          <button class="btn-secondary" style="padding: 0.35rem 0.7rem; font-size: 0.74rem;" onclick="clearEventLog()">Clear Log</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Channel</th>
+                <th>Transition</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="eventLogBody">
+              <tr>
+                <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+                  No NORMAL &rarr; TRIGGERED transitions recorded in this session.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <span class="card-title">Live Raw JSON Inspector</span>
+          <span class="pin-tag">1 Hz Stream</span>
+        </div>
+        <div class="json-meta">
+          <span>Latest Telemetry Payload</span>
+          <span id="jsonTimestamp">Waiting for packet...</span>
+        </div>
+        <pre id="rawJsonPane" class="json-pane">{
+  "status": "awaiting_telemetry"
+}</pre>
+        <div class="json-meta" style="margin-top: 0.65rem; margin-bottom: 0;">
+          <span>Last Command Sent:</span>
+          <span id="lastCmdText" style="font-family: var(--font-mono); color: var(--cyan);">None</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- THINGSPEAK HISTORICAL CLOUD INTEGRATION -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">ThingSpeak Historical Cloud Trends (16s HTTP REST Log)</span>
+        <span class="pin-tag">Fields 1–3</span>
+      </div>
+
+      <div class="ts-controls">
+        <div class="field">
+          <label for="tsChannelId">ThingSpeak Channel ID (Optional)</label>
+          <input id="tsChannelId" type="text" placeholder="e.g. 2458192">
+        </div>
+        <div class="field">
+          <label for="tsReadKey">Read API Key (Only if Private Channel)</label>
+          <input id="tsReadKey" type="text" placeholder="Leave blank for public channels">
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="loadThingSpeakCharts()">Load Cloud Charts</button>
+          <a id="tsExternalLink" href="https://thingspeak.com" target="_blank" rel="noopener noreferrer"
+             style="display: inline-flex; align-items: center; padding: 0.58rem 0.9rem; border-radius: 9px; background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); text-decoration: none; font-size: 0.8rem; font-weight: 600;">
+            Open ThingSpeak &nearr;
+          </a>
+        </div>
+      </div>
+
+      <div id="tsChartArea" class="ts-placeholder">
+        Enter your ThingSpeak Channel ID above and click <strong>Load Cloud Charts</strong> to embed live Field 1 (Sound), Field 2 (Vibration), and Field 3 (Latched Alarm) trend graphs.
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    Industry 4.0 Condition Monitoring System (Option B) &mdash; NodeMCU ESP8266 | MQTT over WSS + ThingSpeak HTTP REST
+  </footer>
+
+  <script>
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    let client = null;
+    let isConnected = false;
+    let packetCount = 0;
+    let lastPacketTimeMs = 0;
+    let connectTimeMs = 0;
+    let configLockUntilMs = 0;
+
+    // Edge transition trackers (detect NORMAL -> TRIGGERED transitions)
+    let prevSound = 0;
+    let prevVib = 0;
+    let prevAlert = false;
+    const eventLogs = [];
+
+    // =========================================================================
+    // INITIALIZATION & HEARTBEAT MONITOR
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedChannel = localStorage.getItem("optb_ts_channel");
+      const savedKey = localStorage.getItem("optb_ts_readkey");
+      if (savedChannel) {
+        document.getElementById("tsChannelId").value = savedChannel;
+        if (savedKey) document.getElementById("tsReadKey").value = savedKey;
+        loadThingSpeakCharts();
+      }
+
+      connectMqtt();
+      setInterval(checkHeartbeatTimeout, 1000);
+    });
+
+    // =========================================================================
+    // MQTT OVER SECURE WEBSOCKETS
+    // =========================================================================
+    function setConnPill(state, label) {
+      const pill = document.getElementById("connPill");
+      const text = document.getElementById("connText");
+      pill.className = "pill " + state;
+      text.textContent = label;
+    }
+
+    function connectMqtt() {
+      if (client) {
+        try { client.end(true); } catch (_) {}
+        client = null;
+      }
+
+      const brokerUrl = document.getElementById("brokerUrl").value.trim();
+      const telemetryTopic = document.getElementById("topicTelemetry").value.trim();
+      const clientId = "optb_dash_" + Math.random().toString(16).slice(2, 10);
+
+      setConnPill("connecting", "CONNECTING");
+      connectTimeMs = Date.now();
+      lastPacketTimeMs = 0;
+
+      client = mqtt.connect(brokerUrl, {
+        clientId,
+        clean: true,
+        connectTimeout: 8000,
+        reconnectPeriod: 4000
+      });
+
+      client.on("connect", () => {
+        isConnected = true;
+        connectTimeMs = Date.now();
+        setConnPill("live", "MQTT LIVE");
+        client.subscribe(telemetryTopic, (err) => {
+          if (err) {
+            console.error("[MQTT] Subscribe error:", err);
+          }
+        });
+      });
+
+      client.on("reconnect", () => {
+        isConnected = false;
+        setConnPill("connecting", "CONNECTING");
+      });
+
+      client.on("close", () => {
+        isConnected = false;
+        setConnPill("disconnected", "DISCONNECTED");
+      });
+
+      client.on("error", (err) => {
+        console.error("[MQTT] Error:", err);
+        isConnected = false;
+        setConnPill("disconnected", "DISCONNECTED");
+      });
+
+      client.on("message", (_topic, payloadBytes) => {
+        handleTelemetryMessage(payloadBytes.toString());
+      });
+    }
+
+    function reconnectWithConfig() {
+      connectMqtt();
+    }
+
+    function disconnectMqtt() {
+      if (client) {
+        client.end(true);
+        client = null;
+      }
+      isConnected = false;
+      setConnPill("disconnected", "DISCONNECTED");
+      document.getElementById("heartbeatBanner").classList.remove("visible");
+    }
+
+    function checkHeartbeatTimeout() {
+      const banner = document.getElementById("heartbeatBanner");
+      const lastSeenLabel = document.getElementById("lastSeenLabel");
+
+      if (!isConnected) {
+        banner.classList.remove("visible");
+        return;
+      }
+
+      const now = Date.now();
+      const referenceMs = lastPacketTimeMs > 0 ? lastPacketTimeMs : connectTimeMs;
+      const elapsedSec = Math.floor((now - referenceMs) / 1000);
+
+      if (now - referenceMs > 4000) {
+        banner.classList.add("visible");
+        lastSeenLabel.textContent = lastPacketTimeMs > 0
+          ? `Last packet: ${elapsedSec}s ago`
+          : `No packets received (${elapsedSec}s elapsed)`;
+      } else {
+        banner.classList.remove("visible");
+      }
+    }
+
+    // =========================================================================
+    // TELEMETRY PARSING & UI RENDERING
+    // =========================================================================
+    function handleTelemetryMessage(rawStr) {
+      let data;
+      try {
+        data = JSON.parse(rawStr);
+      } catch (err) {
+        console.warn("[MQTT] Ignoring malformed JSON:", rawStr);
+        return;
+      }
+
+      lastPacketTimeMs = Date.now();
+      packetCount++;
+      document.getElementById("packetCounterPill").textContent = `Packets: ${packetCount}`;
+      document.getElementById("heartbeatBanner").classList.remove("visible");
+
+      const nowTime = new Date().toLocaleTimeString();
+      document.getElementById("jsonTimestamp").textContent = nowTime;
+      document.getElementById("rawJsonPane").textContent = JSON.stringify(data, null, 2);
+
+      const sound = Number(data.sound) === 1 ? 1 : 0;
+      const vibration = Number(data.vibration) === 1 ? 1 : 0;
+      const soundEnabled = Boolean(data.soundEnabled);
+      const vibEnabled = Boolean(data.vibEnabled);
+      const alertActive = Boolean(data.alertActive);
+      const rssi = data.rssi !== undefined ? data.rssi : "--";
+      const uptimeSec = Number(data.uptimeSec || 0);
+
+      // Update Acoustic Card (D5)
+      updateSensorCard("soundStateText", "soundStateBadge", sound === 1);
+
+      // Update Vibration Card (D1)
+      updateSensorCard("vibStateText", "vibStateBadge", vibration === 1);
+
+      // Sync Toggle Switches unless recently edited locally
+      if (Date.now() > configLockUntilMs) {
+        document.getElementById("toggleSound").checked = soundEnabled;
+        document.getElementById("toggleVib").checked = vibEnabled;
+      }
+
+      // Update Metrics
+      document.getElementById("metricUptime").textContent = `${formatUptime(uptimeSec)} (${uptimeSec}s)`;
+      document.getElementById("metricRssi").textContent = `${rssi} dBm`;
+
+      // Update Status Banner
+      updateStatusBanner(alertActive, sound === 1, vibration === 1);
+
+      // Record NORMAL -> TRIGGERED transitions in Event Log
+      if (prevSound === 0 && sound === 1) {
+        appendEventLog(nowTime, "Acoustic (D5)", "NORMAL -> TRIGGERED", "Sound threshold exceeded");
+      }
+      if (prevVib === 0 && vibration === 1) {
+        appendEventLog(nowTime, "Vibration (D1)", "NORMAL -> TRIGGERED", "SW-420 shock/vibration detected");
+      }
+      if (!prevAlert && alertActive) {
+        const src = (sound === 1 && vibration === 1)
+          ? "Sound + Vibration"
+          : (sound === 1 ? "Acoustic D5" : (vibration === 1 ? "Vibration D1" : "Remote Test"));
+        appendEventLog(nowTime, "Alarm Latch (D4)", "NORMAL -> LATCHED", `Source: ${src}`);
+      }
+
+      prevSound = sound;
+      prevVib = vibration;
+      prevAlert = alertActive;
+    }
+
+    function updateSensorCard(textId, badgeId, triggered) {
+      const textEl = document.getElementById(textId);
+      const badgeEl = document.getElementById(badgeId);
+      if (triggered) {
+        textEl.textContent = "TRIGGERED";
+        textEl.className = "state-label state-triggered";
+        badgeEl.textContent = "HIGH (1)";
+        badgeEl.className = "state-badge badge-triggered";
+      } else {
+        textEl.textContent = "NORMAL";
+        textEl.className = "state-label state-normal";
+        badgeEl.textContent = "LOW (0)";
+        badgeEl.className = "state-badge badge-normal";
+      }
+    }
+
+    function updateStatusBanner(alertActive, soundTrig, vibTrig) {
+      const banner = document.getElementById("statusBanner");
+      const icon = document.getElementById("bannerIcon");
+      const title = document.getElementById("bannerTitle");
+      const desc = document.getElementById("bannerDesc");
+      const btnSilence = document.getElementById("btnBannerSilence");
+
+      if (alertActive) {
+        banner.className = "status-banner alarm";
+        icon.textContent = "!";
+        title.textContent = "ALARM LATCHED — ANOMALY DETECTED";
+        const reasons = [];
+        if (soundTrig) reasons.push("Acoustic sensor (D5) active");
+        if (vibTrig) reasons.push("Vibration sensor (D1) active");
+        desc.textContent = reasons.length > 0
+          ? `${reasons.join(" & ")}. Output D4/D2 remains latched until remote SILENCE.`
+          : "Alarm latch is active on ESP8266. Press Silence Latched Alarm to reset D4/D2.";
+        btnSilence.disabled = false;
+      } else {
+        banner.className = "status-banner nominal";
+        icon.textContent = "OK";
+        title.textContent = "SYSTEM NOMINAL";
+        desc.textContent = "Acoustic (D5) and vibration (D1) channels are within normal operating state. Edge safety loop active at 20 Hz.";
+        btnSilence.disabled = true;
+      }
+    }
+
+    // =========================================================================
+    // BIDIRECTIONAL CONTROL PUBLISHERS
+    // =========================================================================
+    function publishControl(cmdObj) {
+      if (!client || !isConnected) {
+        alert("MQTT is not connected. Verify broker status before sending commands.");
+        return;
+      }
+      const topic = document.getElementById("topicControl").value.trim();
+      const jsonStr = JSON.stringify(cmdObj);
+      client.publish(topic, jsonStr, (err) => {
+        if (err) {
+          console.error("[MQTT] Publish failed:", err);
+        } else {
+          document.getElementById("lastCmdText").textContent = jsonStr;
+        }
+      });
+    }
+
+    function sendSilence() {
+      publishControl({ command: "SILENCE" });
+    }
+
+    function sendTestAlarm() {
+      publishControl({ command: "TEST_ALARM" });
+    }
+
+    function sendConfigUpdate() {
+      configLockUntilMs = Date.now() + 1800;
+      const soundEnabled = document.getElementById("toggleSound").checked;
+      const vibEnabled = document.getElementById("toggleVib").checked;
+      publishControl({
+        command: "SET_CONFIG",
+        soundEnabled,
+        vibEnabled
+      });
+    }
+
+    // =========================================================================
+    // EVENT LOG & UTILITIES
+    // =========================================================================
+    function appendEventLog(time, channel, transition, details) {
+      eventLogs.unshift({ time, channel, transition, details });
+      if (eventLogs.length > 50) eventLogs.pop();
+      renderEventLog();
+    }
+
+    function renderEventLog() {
+      const tbody = document.getElementById("eventLogBody");
+      if (eventLogs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+              No NORMAL &rarr; TRIGGERED transitions recorded in this session.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = eventLogs.map((row) => `
+        <tr>
+          <td style="color: var(--text-secondary);">${escapeHtml(row.time)}</td>
+          <td style="color: var(--cyan); font-weight: 700;">${escapeHtml(row.channel)}</td>
+          <td style="color: #fca5a5; font-weight: 700;">${escapeHtml(row.transition)}</td>
+          <td style="color: var(--text-primary); font-family: var(--font-sans);">${escapeHtml(row.details)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function clearEventLog() {
+      eventLogs.length = 0;
+      renderEventLog();
+    }
+
+    function formatUptime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // THINGSPEAK EMBEDDED HISTORICAL TREND CHARTS
+    // =========================================================================
+    function loadThingSpeakCharts() {
+      const channelId = document.getElementById("tsChannelId").value.trim();
+      const readKey = document.getElementById("tsReadKey").value.trim();
+      const area = document.getElementById("tsChartArea");
+      const extLink = document.getElementById("tsExternalLink");
+
+      if (!channelId) {
+        area.className = "ts-placeholder";
+        area.innerHTML = "Enter a valid ThingSpeak Channel ID above to embed historical trend charts.";
+        return;
+      }
+
+      localStorage.setItem("optb_ts_channel", channelId);
+      localStorage.setItem("optb_ts_readkey", readKey);
+      extLink.href = `https://thingspeak.com/channels/${encodeURIComponent(channelId)}`;
+
+      const keyParam = readKey ? `&api_key=${encodeURIComponent(readKey)}` : "";
+      const fields = [
+        { num: 1, title: "Field 1: Acoustic State (D5)", color: "%2306b6d4" },
+        { num: 2, title: "Field 2: Vibration State (D1)", color: "%23f59e0b" },
+        { num: 3, title: "Field 3: Latched Alarm (D4)", color: "%23ef4444" }
+      ];
+
+      area.className = "ts-charts-grid";
+      area.innerHTML = fields.map((f) => {
+        const src = `https://thingspeak.com/channels/${encodeURIComponent(channelId)}/charts/${f.num}?bgcolor=%23090d16&color=${f.color}&dynamic=true&results=40&type=step${keyParam}`;
+        return `
+          <div class="ts-frame-card">
+            <div class="ts-frame-title">${f.title}</div>
+            <iframe src="${src}" loading="lazy"></iframe>
+          </div>
+        `;
+      }).join("");
+    }
+  </script>
+</body>
+</html>

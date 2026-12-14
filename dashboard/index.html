@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Acoustic & Vibration Monitor | Industry 4.0 Dashboard</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind Configuration for custom animations and dark mode styling -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfeff',
+              500: '#06b6d4',
+              600: '#0891b2',
+              900: '#164e63',
+            },
+            danger: {
+              500: '#ef4444',
+              600: '#dc2626',
+            },
+            success: {
+              500: '#10b981',
+              600: '#059669',
+            }
+          },
+          animation: {
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'ping-slow': 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- FontAwesome 6 for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- MQTT.js over WebSockets CDN -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    /* Custom scrollbars for clean industrial aesthetic */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .glow-red {
+      box-shadow: 0 0 25px -3px rgba(239, 68, 68, 0.5);
+    }
+    .glow-green {
+      box-shadow: 0 0 25px -3px rgba(16, 185, 129, 0.35);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 20px -3px rgba(6, 182, 212, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-500 selection:text-black">
+
+  <!-- ================= TOP HEADER NAVIGATION ================= -->
+  <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50 px-4 lg:px-8 py-3.5 transition-all">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-900/40">
+          <i class="fa-solid fa-microchip text-slate-950 text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-lg font-bold tracking-tight text-white">ConditionGuard 4.0</h1>
+            <span class="px-2 py-0.5 text-xs font-semibold bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 rounded-full">Option B</span>
+          </div>
+          <p class="text-xs text-slate-400">IoT Acoustic & Vibration Edge Alerting System | NodeMCU ESP8266</p>
+        </div>
+      </div>
+
+      <!-- Right Action Items: Connection Badge & Quick Audio Toggle -->
+      <div class="flex items-center space-x-3 text-sm">
+        <!-- Audio Alarm Toggle -->
+        <button id="btnAudioMute" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center space-x-2 transition" title="Toggle Browser Audio Siren">
+          <i id="audioMuteIcon" class="fa-solid fa-volume-high text-cyan-400"></i>
+          <span class="text-xs font-medium hidden sm:inline" id="audioMuteLabel">Sound Siren: ON</span>
+        </button>
+
+        <!-- MQTT Status Badge -->
+        <div id="connectionBadge" class="flex items-center space-x-2 px-3.5 py-1.5 rounded-lg border border-rose-900/60 bg-rose-950/40 text-rose-400 text-xs font-semibold transition">
+          <span class="relative flex h-2 w-2">
+            <span id="badgePulse" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 hidden"></span>
+            <span id="badgeDot" class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+          </span>
+          <span id="connectionText">DISCONNECTED</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTAINER ================= -->
+  <main class="max-w-7xl mx-auto w-full px-4 lg:px-8 py-6 space-y-6 flex-1">
+
+    <!-- 1. CONNECTION CONFIGURATION DRAWER / BAR -->
+    <section class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-4 lg:p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3 cursor-pointer" onclick="toggleConfigDrawer()">
+        <div class="flex items-center space-x-2 text-sm font-semibold text-slate-200">
+          <i class="fa-solid fa-network-wired text-cyan-400"></i>
+          <span>Connection & Gateway Parameters</span>
+        </div>
+        <div class="flex items-center space-x-2 text-xs text-slate-400 hover:text-cyan-400 transition">
+          <span id="configDrawerIndicator">Hide Configuration</span>
+          <i id="configDrawerIcon" class="fa-solid fa-chevron-up transition-transform duration-200"></i>
+        </div>
+      </div>
+
+      <div id="configDrawerContent" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-2 border-t border-slate-800">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">MQTT WebSocket Broker URL</label>
+          <input type="text" id="brokerUrl" value="wss://broker.hivemq.com:8884/mqtt" 
+                 class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Device Topic Prefix</label>
+          <input type="text" id="topicPrefix" value="nhce/ind4/optionb/node01" 
+                 class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">ThingSpeak Channel ID (Optional)</label>
+          <input type="text" id="tsChannelId" placeholder="e.g. 2381234" 
+                 class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 transition">
+        </div>
+        <div class="flex items-end space-x-2">
+          <button id="btnConnect" onclick="handleConnectToggle()" 
+                  class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold px-4 py-1.5 rounded-lg text-xs transition flex items-center justify-center space-x-1.5 shadow-md shadow-cyan-950">
+            <i class="fa-solid fa-plug"></i>
+            <span id="btnConnectText">Connect MQTT</span>
+          </button>
+          <button onclick="saveConfigPreferences()" title="Save to Browser Cache"
+                  class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-300 text-xs transition">
+            <i class="fa-solid fa-floppy-disk"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. HIGH PRIORITY SYSTEM ALARM STATUS BANNER -->
+    <section id="alarmBanner" class="rounded-2xl p-4 lg:p-5 border transition-all duration-300 bg-emerald-950/30 border-emerald-800/60 glow-green">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center space-x-4">
+          <div id="alarmIconBox" class="w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl transition">
+            <i id="alarmIcon" class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <div class="flex items-center space-x-2">
+              <span id="alarmTitle" class="text-lg font-bold text-emerald-400 tracking-wide">SYSTEM NORMAL</span>
+              <span id="alarmSubBadge" class="px-2 py-0.5 text-xs font-semibold rounded bg-emerald-900/60 text-emerald-300 border border-emerald-700/60">Edge Safety Loop Active</span>
+            </div>
+            <p id="alarmDescription" class="text-xs text-slate-300 mt-0.5">All monitored acoustic and structural vibration metrics are operating well within specified safety thresholds.</p>
+          </div>
+        </div>
+
+        <!-- Direct Silence / Quick Action Trigger in Banner -->
+        <div class="flex items-center space-x-3 w-full md:w-auto">
+          <button id="btnBannerSilence" onclick="sendSilenceCommand()" disabled
+                  class="w-full md:w-auto px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2 bg-slate-800 text-slate-500 cursor-not-allowed">
+            <i class="fa-solid fa-bell-slash"></i>
+            <span>Silence / Reset Alert</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. REAL-TIME TELEMETRY & SENSOR KPI CARDS -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+
+      <!-- CARD 1: Acoustic Noise Level (KY-038) -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Acoustic Level (A0)</span>
+          <span class="p-2 rounded-xl bg-cyan-950/70 text-cyan-400 text-xs">
+            <i class="fa-solid fa-microphone-lines"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="kpiSoundVal" class="text-3xl font-extrabold text-white tracking-tight">--</span>
+          <span class="text-xs font-semibold text-slate-400">/ 1023 ADC</span>
+        </div>
+        <!-- Progress Bar Meter -->
+        <div class="mt-3.5 space-y-1.5">
+          <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden border border-slate-800">
+            <div id="kpiSoundBar" class="bg-gradient-to-r from-cyan-500 to-emerald-400 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>Threshold: <strong id="kpiThresholdLabel" class="text-slate-200">600</strong></span>
+            <span id="kpiSoundPct" class="font-medium text-cyan-400">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 2: Structural Vibration Sensor (SW-420) -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Vibration State (D1)</span>
+          <span class="p-2 rounded-xl bg-emerald-950/70 text-emerald-400 text-xs">
+            <i class="fa-solid fa-wave-square"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="kpiVibrationVal" class="text-2xl font-extrabold text-emerald-400 tracking-tight">NORMAL</span>
+        </div>
+        <div class="mt-3.5 flex items-center justify-between text-xs pt-1 border-t border-slate-800/80">
+          <span class="text-slate-400">Hardware Pin: <code class="text-cyan-400 text-[11px]">GPIO 5</code></span>
+          <span id="kpiVibrationIndicator" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400">
+            Signal: LOW (0)
+          </span>
+        </div>
+      </div>
+
+      <!-- CARD 3: Node Uptime & Telemetry Rate -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Device Uptime</span>
+          <span class="p-2 rounded-xl bg-indigo-950/70 text-indigo-400 text-xs">
+            <i class="fa-solid fa-clock"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="kpiUptimeVal" class="text-3xl font-extrabold text-white tracking-tight">00:00:00</span>
+        </div>
+        <div class="mt-3.5 flex items-center justify-between text-xs pt-1 border-t border-slate-800/80">
+          <span class="text-slate-400">Packets Recv: <strong id="kpiPacketCount" class="text-slate-200">0</strong></span>
+          <span class="text-slate-400">Rate: <strong class="text-indigo-400">1.0 Hz</strong></span>
+        </div>
+      </div>
+
+      <!-- CARD 4: Actuator Status (Buzzer D2) -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Local Actuator (D2)</span>
+          <span id="kpiActuatorIconBox" class="p-2 rounded-xl bg-slate-800 text-slate-400 text-xs">
+            <i class="fa-solid fa-volume-xmark"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="kpiActuatorStatus" class="text-2xl font-extrabold text-slate-300 tracking-tight">IDLE</span>
+        </div>
+        <div class="mt-3.5 flex items-center justify-between text-xs pt-1 border-t border-slate-800/80">
+          <span class="text-slate-400">Hardware Pin: <code class="text-cyan-400 text-[11px]">GPIO 4</code></span>
+          <span id="kpiSilencedBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400">
+            Unsilenced
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. TWO-COLUMN SPLIT: REAL-TIME CHARTS & BIDIRECTIONAL CONTROL -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- LEFT 2 COLUMNS: Real-Time Rolling Chart -->
+      <div class="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center space-x-2">
+              <i class="fa-solid fa-chart-line text-cyan-400"></i>
+              <span>Live Acoustic Profile vs Software Threshold</span>
+            </h2>
+            <p class="text-xs text-slate-400">High-resolution 1000ms MQTT telemetry stream over WebSockets</p>
+          </div>
+          <div class="flex items-center space-x-2 text-xs">
+            <span class="inline-flex items-center px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800">
+              <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 mr-1.5 animate-pulse"></span>
+              Live Stream
+            </span>
+            <button onclick="clearChartData()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Clear Chart Window">
+              <i class="fa-solid fa-rotate-right mr-1"></i>Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Chart Canvas Container -->
+        <div class="relative flex-1 min-h-[300px] w-full">
+          <canvas id="liveChart"></canvas>
+        </div>
+
+        <!-- Footer status bar inside chart -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between text-xs text-slate-400">
+          <div class="flex items-center space-x-4">
+            <span class="flex items-center space-x-1.5">
+              <span class="w-3 h-0.5 bg-cyan-400 inline-block"></span>
+              <span>Sound Level (ADC)</span>
+            </span>
+            <span class="flex items-center space-x-1.5">
+              <span class="w-3 h-0.5 bg-rose-500 inline-block border-t border-dashed border-rose-500"></span>
+              <span>Dynamic Threshold</span>
+            </span>
+          </div>
+          <span id="chartLastUpdated" class="text-[11px] text-slate-500">Waiting for data...</span>
+        </div>
+      </div>
+
+      <!-- RIGHT 1 COLUMN: Remote Bidirectional Control Console -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-5 flex flex-col justify-between">
+        <div>
+          <div class="border-b border-slate-800 pb-3 mb-4">
+            <h2 class="text-sm font-bold text-white flex items-center space-x-2">
+              <i class="fa-solid fa-sliders text-cyan-400"></i>
+              <span>Edge Actuator & Threshold Controls</span>
+            </h2>
+            <p class="text-xs text-slate-400">Transmits real-time JSON command payloads to node</p>
+          </div>
+
+          <!-- Control 1: Dynamic Acoustic Threshold Slider & Numeric Input -->
+          <div class="space-y-2.5 mb-5">
+            <div class="flex items-center justify-between text-xs">
+              <label for="thresholdInput" class="font-medium text-slate-300">Set Sound Threshold (A0)</label>
+              <span class="text-slate-400">Range: 0 – 1023</span>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+              <input type="range" id="thresholdSlider" min="0" max="1023" value="600" step="5"
+                     class="flex-1 accent-cyan-500 h-2 bg-slate-950 rounded-lg appearance-none cursor-pointer border border-slate-800"
+                     oninput="syncThresholdInputs('slider')">
+              <input type="number" id="thresholdInput" min="0" max="1023" value="600"
+                     class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-center text-xs font-bold text-cyan-400 focus:outline-none focus:border-cyan-500"
+                     oninput="syncThresholdInputs('number')">
+            </div>
+
+            <button onclick="sendSetThresholdCommand()" 
+                    class="w-full mt-2 bg-cyan-600/90 hover:bg-cyan-500 text-slate-950 font-bold py-2 rounded-xl text-xs transition flex items-center justify-center space-x-2 shadow-md">
+              <i class="fa-solid fa-arrow-up-from-bracket"></i>
+              <span>Update Node Threshold</span>
+            </button>
+            <p class="text-[11px] text-slate-500 leading-tight">Immediately updates NodeMCU firmware runtime threshold via MQTT control subscription.</p>
+          </div>
+
+          <!-- Control 2: Vibration Trigger Toggle -->
+          <div class="space-y-2 mb-5 p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Vibration Detection Mode</span>
+                <p class="text-[11px] text-slate-400">Trigger buzzer on SW-420 HIGH state</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="vibTriggerToggle" checked onchange="sendVibrationTriggerToggle()" class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Control 3: Safety Action Buttons -->
+          <div class="space-y-2.5">
+            <span class="text-xs font-semibold text-slate-300 block">Immediate Actuator Actions</span>
+            
+            <button id="btnSilenceMain" onclick="sendSilenceCommand()" 
+                    class="w-full bg-amber-600/20 hover:bg-amber-600/30 border border-amber-600/60 text-amber-300 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center space-x-2 shadow">
+              <i class="fa-solid fa-volume-xmark"></i>
+              <span>Silence Latched Buzzer</span>
+            </button>
+
+            <button onclick="sendTestAlarmCommand()" 
+                    class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold py-2 rounded-xl text-xs transition flex items-center justify-center space-x-2">
+              <i class="fa-solid fa-vial-circle-check text-cyan-400"></i>
+              <span>Trigger 1-Sec Actuator Test</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="text-[11px] text-slate-500 pt-3 border-t border-slate-800">
+          <span class="font-medium text-slate-400">MQTT Control Topic:</span>
+          <code id="activeControlTopicDisplay" class="text-cyan-400 block truncate">nhce/ind4/optionb/node01/control</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. HISTORICAL ALERT LOG & THINGSPEAK CLOUD VIEWER -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-3">
+          <div class="p-2 bg-slate-800 rounded-xl text-cyan-400">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-white">Event Log & Historical Cloud Telemetry</h2>
+            <p class="text-xs text-slate-400">Persistent local anomaly audit trail with ThingSpeak HTTP sync</p>
+          </div>
+        </div>
+
+        <!-- Navigation Pill Tabs -->
+        <div class="flex items-center space-x-2">
+          <button id="tabAlertsBtn" onclick="switchHistoryTab('alerts')" 
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-slate-950 transition">
+            Incident Log (<span id="alertCountBadge">0</span>)
+          </button>
+          <button id="tabThingSpeakBtn" onclick="switchHistoryTab('thingspeak')" 
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition">
+            ThingSpeak Cloud Feed
+          </button>
+          <button onclick="exportAlertsCSV()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs transition" title="Export as CSV">
+            <i class="fa-solid fa-file-csv mr-1 text-emerald-400"></i>CSV
+          </button>
+          <button onclick="clearAlertHistory()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-400 border border-slate-700 rounded-lg text-xs transition" title="Clear Log">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- VIEW A: Incident Table (Local Storage) -->
+      <div id="viewAlertHistory" class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="bg-slate-950/70 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3">Timestamp</th>
+              <th class="py-2.5 px-3">Fault Classification</th>
+              <th class="py-2.5 px-3">Acoustic Reading</th>
+              <th class="py-2.5 px-3">Threshold Set</th>
+              <th class="py-2.5 px-3">Vibration State</th>
+              <th class="py-2.5 px-3">Actuator State</th>
+            </tr>
+          </thead>
+          <tbody id="alertTableBody" class="divide-y divide-slate-800/60 font-mono text-[11px]">
+            <!-- Dynamically populated or empty placeholder -->
+            <tr id="emptyRowPlaceholder">
+              <td colspan="6" class="py-8 text-center text-slate-500 font-sans">
+                <i class="fa-solid fa-circle-check text-emerald-500 text-xl block mb-2"></i>
+                No safety threshold anomalies detected yet. System running smoothly.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- VIEW B: ThingSpeak Cloud Feed Direct Fetcher -->
+      <div id="viewThingSpeak" class="hidden space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">ThingSpeak 16-Second Cloud HTTP REST Historical Log</span>
+          <button onclick="fetchThingSpeakFeed()" class="px-3 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs transition flex items-center space-x-1.5">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Refresh Cloud Feeds</span>
+          </button>
+        </div>
+
+        <div id="thingSpeakContainer" class="p-4 rounded-xl bg-slate-950 border border-slate-800 min-h-[160px] flex items-center justify-center text-xs text-slate-400">
+          <p>Please enter your ThingSpeak Channel ID in the top settings bar and click Refresh.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="bg-slate-900 border-t border-slate-800 px-4 lg:px-8 py-3 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>Industry 4.0 Condition Monitoring System | NHCE Assignment Option B</span>
+      <span>Dual Protocol Architecture: MQTT (1000ms WebSocket) + HTTP (16000ms ThingSpeak REST)</span>
+    </div>
+  </footer>
+
+  <!-- ================= APPLICATION LOGIC SCRIPT ================= -->
+  <script>
+    // -------------------------------------------------------------
+    // Global State Variables & Configuration
+    // -------------------------------------------------------------
+    let mqttClient = null;
+    let isConnected = false;
+    let packetCount = 0;
+    let audioAlarmEnabled = true;
+    let audioContext = null;
+    let isCurrentlyAlarming = false;
+    let lastAlertLoggedState = false;
+
+    // Default configuration values
+    const config = {
+      brokerUrl: localStorage.getItem('cfg_brokerUrl') || 'wss://broker.hivemq.com:8884/mqtt',
+      topicPrefix: localStorage.getItem('cfg_topicPrefix') || 'nhce/ind4/optionb/node01',
+      tsChannelId: localStorage.getItem('cfg_tsChannelId') || '',
+      tsReadKey: localStorage.getItem('cfg_tsReadKey') || ''
+    };
+
+    // Chart.js instance & data buffers
+    let liveChart = null;
+    const MAX_CHART_POINTS = 30;
+    const chartLabels = [];
+    const soundData = [];
+    const thresholdData = [];
+
+    // Local Storage Alert History Buffer
+    let alertHistory = JSON.parse(localStorage.getItem('ind4_alert_history') || '[]');
+
+    // -------------------------------------------------------------
+    // Initialization on Page Load
+    // -------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      // Hydrate inputs from stored config
+      document.getElementById('brokerUrl').value = config.brokerUrl;
+      document.getElementById('topicPrefix').value = config.topicPrefix;
+      document.getElementById('tsChannelId').value = config.tsChannelId;
+      document.getElementById('activeControlTopicDisplay').textContent = `${config.topicPrefix}/control`;
+
+      initChart();
+      renderAlertHistory();
+
+      // Audio Siren mute button listener
+      document.getElementById('btnAudioMute').addEventListener('click', toggleAudioMute);
+
+      // Auto-connect to MQTT
+      connectMQTT();
+    });
+
+    // -------------------------------------------------------------
+    // Configuration Drawer Management
+    // -------------------------------------------------------------
+    function toggleConfigDrawer() {
+      const drawer = document.getElementById('configDrawerContent');
+      const icon = document.getElementById('configDrawerIcon');
+      const text = document.getElementById('configDrawerIndicator');
+      if (drawer.classList.contains('hidden')) {
+        drawer.classList.remove('hidden');
+        icon.classList.remove('rotate-180');
+        text.textContent = 'Hide Configuration';
+      } else {
+        drawer.classList.add('hidden');
+        icon.classList.add('rotate-180');
+        text.textContent = 'Show Configuration';
+      }
+    }
+
+    function saveConfigPreferences() {
+      config.brokerUrl = document.getElementById('brokerUrl').value.trim();
+      config.topicPrefix = document.getElementById('topicPrefix').value.trim();
+      config.tsChannelId = document.getElementById('tsChannelId').value.trim();
+
+      localStorage.setItem('cfg_brokerUrl', config.brokerUrl);
+      localStorage.setItem('cfg_topicPrefix', config.topicPrefix);
+      localStorage.setItem('cfg_tsChannelId', config.tsChannelId);
+
+      document.getElementById('activeControlTopicDisplay').textContent = `${config.topicPrefix}/control`;
+      showNotification('Configuration preferences saved to browser storage.');
+    }
+
+    // -------------------------------------------------------------
+    // Chart.js Live Rolling Graph Initialization
+    // -------------------------------------------------------------
+    function initChart() {
+      const ctx = document.getElementById('liveChart').getContext('2d');
+      
+      // Initial empty time labels
+      for (let i = 0; i < MAX_CHART_POINTS; i++) {
+        chartLabels.push('');
+        soundData.push(null);
+        thresholdData.push(600);
+      }
+
+      liveChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: chartLabels,
+          datasets: [
+            {
+              label: 'Sound Level (A0 ADC)',
+              data: soundData,
+              borderColor: '#06b6d4',
+              backgroundColor: 'rgba(6, 182, 212, 0.12)',
+              borderWidth: 2.2,
+              fill: true,
+              tension: 0.35,
+              pointRadius: 2,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#06b6d4',
+            },
+            {
+              label: 'Acoustic Threshold',
+              data: thresholdData,
+              borderColor: '#ef4444',
+              borderWidth: 2,
+              borderDash: [6, 4],
+              fill: false,
+              pointRadius: 0,
+              tension: 0,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 300 },
+          interaction: { intersect: false, mode: 'index' },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.35)' },
+              ticks: { color: '#64748b', font: { size: 10 } }
+            },
+            y: {
+              min: 0,
+              max: 1023,
+              grid: { color: 'rgba(51, 65, 85, 0.4)' },
+              ticks: { color: '#94a3b8', font: { size: 10 }, stepSize: 200 }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleColor: '#f1f5f9',
+              bodyColor: '#cbd5e1',
+              borderColor: '#334155',
+              borderWidth: 1,
+              padding: 10
+            }
+          }
+        }
+      });
+    }
+
+    function clearChartData() {
+      for (let i = 0; i < MAX_CHART_POINTS; i++) {
+        chartLabels[i] = '';
+        soundData[i] = null;
+      }
+      liveChart.update();
+    }
+
+    // -------------------------------------------------------------
+    // MQTT Connection Handler (MQTT.js over WebSockets)
+    // -------------------------------------------------------------
+    function handleConnectToggle() {
+      if (isConnected) {
+        disconnectMQTT();
+      } else {
+        saveConfigPreferences();
+        connectMQTT();
+      }
+    }
+
+    function updateConnectionBadge(state, text) {
+      const badge = document.getElementById('connectionBadge');
+      const badgeText = document.getElementById('connectionText');
+      const pulse = document.getElementById('badgePulse');
+      const dot = document.getElementById('badgeDot');
+      const btn = document.getElementById('btnConnectText');
+
+      badge.className = 'flex items-center space-x-2 px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition';
+
+      if (state === 'connected') {
+        badge.classList.add('border-emerald-800/80', 'bg-emerald-950/40', 'text-emerald-400');
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-emerald-500';
+        pulse.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+        pulse.classList.remove('hidden');
+        badgeText.textContent = 'ONLINE (MQTT)';
+        btn.textContent = 'Disconnect';
+      } else if (state === 'connecting') {
+        badge.classList.add('border-amber-800/80', 'bg-amber-950/40', 'text-amber-400');
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-amber-500';
+        pulse.classList.add('hidden');
+        badgeText.textContent = 'CONNECTING...';
+        btn.textContent = 'Connecting...';
+      } else {
+        badge.classList.add('border-rose-900/60', 'bg-rose-950/40', 'text-rose-400');
+        dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-rose-500';
+        pulse.classList.add('hidden');
+        badgeText.textContent = 'OFFLINE';
+        btn.textContent = 'Connect MQTT';
+      }
+    }
+
+    function connectMQTT() {
+      updateConnectionBadge('connecting');
+      const url = document.getElementById('brokerUrl').value.trim();
+      const prefix = document.getElementById('topicPrefix').value.trim();
+      const clientId = 'web_dashboard_' + Math.random().toString(16).substr(2, 8);
+
+      try {
+        mqttClient = mqtt.connect(url, {
+          clientId: clientId,
+          clean: true,
+          connectTimeout: 7000,
+          reconnectPeriod: 4000
+        });
+
+        mqttClient.on('connect', () => {
+          isConnected = true;
+          updateConnectionBadge('connected');
+          console.log('[MQTT] Connected successfully to WebSocket broker.');
+
+          // Subscribe to node telemetry and status topics
+          const telemetryTopic = `${prefix}/telemetry`;
+          const statusTopic = `${prefix}/status`;
+
+          document.getElementById('chartLastUpdated').textContent =
+            `Broker connected — waiting for telemetry on ${telemetryTopic}...`;
+
+          mqttClient.subscribe(telemetryTopic, { qos: 0 }, (err) => {
+            if (!err) {
+              console.log(`[MQTT] Subscribed to ${telemetryTopic}`);
+            } else {
+              console.error('[MQTT] Telemetry subscription error:', err);
+            }
+          });
+
+          mqttClient.subscribe(statusTopic, { qos: 0 }, (err) => {
+            if (!err) {
+              console.log(`[MQTT] Subscribed to ${statusTopic}`);
+            } else {
+              console.error('[MQTT] Status subscription error:', err);
+            }
+          });
+        });
+
+        mqttClient.on('message', (topic, message) => {
+          handleIncomingMessage(topic, message.toString());
+        });
+
+        mqttClient.on('close', () => {
+          isConnected = false;
+          updateConnectionBadge('disconnected');
+        });
+
+        mqttClient.on('error', (err) => {
+          console.error('[MQTT] Client error:', err);
+          isConnected = false;
+          updateConnectionBadge('disconnected');
+        });
+
+      } catch (err) {
+        console.error('[MQTT] Initialization failure:', err);
+        updateConnectionBadge('disconnected');
+      }
+    }
+
+    function disconnectMQTT() {
+      if (mqttClient) {
+        mqttClient.end(true);
+        mqttClient = null;
+      }
+      isConnected = false;
+      updateConnectionBadge('disconnected');
+    }
+
+    // -------------------------------------------------------------
+    // Incoming Message Dispatcher & KPI Rendering
+    // -------------------------------------------------------------
+    function handleIncomingMessage(topic, payloadStr) {
+      if (topic.endsWith('/status')) {
+        console.log(`[MQTT Status] ${payloadStr}`);
+        return;
+      }
+
+      try {
+        const data = JSON.parse(payloadStr);
+        packetCount++;
+        document.getElementById('kpiPacketCount').textContent = packetCount;
+        renderTelemetryData(data);
+      } catch (e) {
+        console.warn('[MQTT] Non-JSON payload received:', payloadStr);
+      }
+    }
+
+    function renderTelemetryData(data) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('chartLastUpdated').textContent = `Last Packet: ${timeStr}`;
+
+      const sound = Number(data.sound ?? 0);
+      const vibration = Number(data.vibration ?? 0);
+      const threshold = (data.threshold !== undefined) ? Number(data.threshold) : 600;
+      const alertActive = Boolean(data.alertActive);
+      const silenced = Boolean(data.silenced);
+      const uptimeSec = Number(data.uptimeSec || 0);
+      const vibEnabled = (data.vibEnabled !== undefined) ? Boolean(data.vibEnabled) : true;
+
+      // 1. Render Acoustic Level KPI
+      document.getElementById('kpiSoundVal').textContent = sound;
+      document.getElementById('kpiThresholdLabel').textContent = threshold;
+      const pct = Math.min(100, Math.round((sound / 1023) * 100));
+      document.getElementById('kpiSoundPct').textContent = `${pct}%`;
+      const soundBar = document.getElementById('kpiSoundBar');
+      soundBar.style.width = `${pct}%`;
+
+      if (sound > threshold) {
+        soundBar.className = 'bg-gradient-to-r from-amber-500 to-rose-500 h-2.5 rounded-full transition-all duration-300 animate-pulse';
+      } else {
+        soundBar.className = 'bg-gradient-to-r from-cyan-500 to-emerald-400 h-2.5 rounded-full transition-all duration-300';
+      }
+
+      // 2. Render Vibration KPI
+      const vibVal = document.getElementById('kpiVibrationVal');
+      const vibBadge = document.getElementById('kpiVibrationIndicator');
+      if (vibration === 1) {
+        vibVal.textContent = 'VIBRATION!';
+        vibVal.className = 'text-2xl font-extrabold text-rose-500 tracking-tight animate-pulse';
+        vibBadge.textContent = 'Signal: HIGH (1)';
+        vibBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-950 text-rose-300 border border-rose-800';
+      } else {
+        vibVal.textContent = 'NORMAL';
+        vibVal.className = 'text-2xl font-extrabold text-emerald-400 tracking-tight';
+        vibBadge.textContent = 'Signal: LOW (0)';
+        vibBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400';
+      }
+
+      // 3. Render Uptime KPI
+      document.getElementById('kpiUptimeVal').textContent = formatSecondsToHHMMSS(uptimeSec);
+
+      // 4. Render Actuator KPI
+      const actStatus = document.getElementById('kpiActuatorStatus');
+      const actBox = document.getElementById('kpiActuatorIconBox');
+      const silencedBadge = document.getElementById('kpiSilencedBadge');
+
+      if (alertActive && !silenced) {
+        actStatus.textContent = 'BUZZING';
+        actStatus.className = 'text-2xl font-extrabold text-rose-500 tracking-tight animate-bounce';
+        actBox.className = 'p-2 rounded-xl bg-rose-950/80 text-rose-400 text-xs';
+        actBox.innerHTML = '<i class="fa-solid fa-volume-high animate-pulse"></i>';
+      } else if (alertActive && silenced) {
+        actStatus.textContent = 'SILENCED';
+        actStatus.className = 'text-2xl font-extrabold text-amber-400 tracking-tight';
+        actBox.className = 'p-2 rounded-xl bg-amber-950/80 text-amber-400 text-xs';
+        actBox.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>';
+      } else {
+        actStatus.textContent = 'IDLE';
+        actStatus.className = 'text-2xl font-extrabold text-slate-300 tracking-tight';
+        actBox.className = 'p-2 rounded-xl bg-slate-800 text-slate-400 text-xs';
+        actBox.innerHTML = '<i class="fa-solid fa-check"></i>';
+      }
+
+      silencedBadge.textContent = silenced ? 'Silenced' : 'Unsilenced';
+      silencedBadge.className = silenced 
+        ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-950 text-amber-400 border border-amber-800'
+        : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400';
+
+      // 5. Update System Alarm Status Banner
+      updateAlarmBanner(alertActive, silenced, sound > threshold, vibration === 1);
+
+      // 6. Update Rolling Chart
+      chartLabels.push(timeStr);
+      soundData.push(sound);
+      thresholdData.push(threshold);
+
+      if (chartLabels.length > MAX_CHART_POINTS) {
+        chartLabels.shift();
+        soundData.shift();
+        thresholdData.shift();
+      }
+      liveChart.update('none'); // Update without full animation redraw for high performance
+
+      // 7. Synchronize UI Inputs with Node Threshold
+      if (!document.getElementById('thresholdInput').matches(':focus') && 
+          !document.getElementById('thresholdSlider').matches(':active')) {
+        document.getElementById('thresholdInput').value = threshold;
+        document.getElementById('thresholdSlider').value = threshold;
+      }
+
+      document.getElementById('vibTriggerToggle').checked = vibEnabled;
+
+      // 8. Log Anomaly to Persistent Table on Edge Transition
+      if (alertActive && !lastAlertLoggedState) {
+        const faultSource = (sound > threshold && vibration === 1) 
+          ? 'Dual Fault (Sound & Vibration)' 
+          : (sound > threshold ? 'Acoustic Spike' : 'Vibration Event');
+        recordAlertEvent(timeStr, faultSource, sound, threshold, vibration);
+      }
+      lastAlertLoggedState = alertActive;
+    }
+
+    // -------------------------------------------------------------
+    // Alarm Banner & Audio Siren Synthesizer
+    // -------------------------------------------------------------
+    function updateAlarmBanner(alertActive, silenced, soundSpike, vibrationSpike) {
+      const banner = document.getElementById('alarmBanner');
+      const iconBox = document.getElementById('alarmIconBox');
+      const icon = document.getElementById('alarmIcon');
+      const title = document.getElementById('alarmTitle');
+      const subBadge = document.getElementById('alarmSubBadge');
+      const desc = document.getElementById('alarmDescription');
+      const btnSilence = document.getElementById('btnBannerSilence');
+
+      if (alertActive) {
+        banner.className = 'rounded-2xl p-4 lg:p-5 border transition-all duration-300 bg-rose-950/40 border-rose-600/80 glow-red animate-pulse-fast';
+        iconBox.className = 'w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-500 flex items-center justify-center text-2xl';
+        icon.className = 'fa-solid fa-triangle-exclamation';
+        title.textContent = 'ALERT TRIGGERED!';
+        title.className = 'text-lg font-bold text-rose-500 tracking-wide';
+        
+        let reason = [];
+        if (soundSpike) reason.push('Excessive Noise / Acoustic Anomaly');
+        if (vibrationSpike) reason.push('Structural Vibration Threshold Exceeded');
+        desc.textContent = reason.join(' & ') + ' — Local buzzer triggered on NodeMCU!';
+        
+        subBadge.textContent = silenced ? 'SILENCE OVERRIDE ACTIVE' : 'LOCAL BUZZER FIRING';
+        subBadge.className = silenced 
+          ? 'px-2 py-0.5 text-xs font-semibold rounded bg-amber-900/60 text-amber-300 border border-amber-700/60'
+          : 'px-2 py-0.5 text-xs font-semibold rounded bg-rose-900/80 text-rose-200 border border-rose-600 animate-pulse';
+
+        btnSilence.disabled = false;
+        btnSilence.className = 'w-full md:w-auto px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2 bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer shadow-lg shadow-amber-950';
+
+        // Trigger Web Audio Beep if not silenced
+        if (!silenced) {
+          triggerAudioSiren();
+        }
+      } else {
+        banner.className = 'rounded-2xl p-4 lg:p-5 border transition-all duration-300 bg-emerald-950/30 border-emerald-800/60 glow-green';
+        iconBox.className = 'w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl';
+        icon.className = 'fa-solid fa-shield-halved';
+        title.textContent = 'SYSTEM NORMAL';
+        title.className = 'text-lg font-bold text-emerald-400 tracking-wide';
+        subBadge.textContent = 'Edge Safety Loop Active';
+        subBadge.className = 'px-2 py-0.5 text-xs font-semibold rounded bg-emerald-900/60 text-emerald-300 border border-emerald-700/60';
+        desc.textContent = 'All monitored acoustic and structural vibration metrics are operating well within specified safety thresholds.';
+
+        btnSilence.disabled = true;
+        btnSilence.className = 'w-full md:w-auto px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center space-x-2 bg-slate-800 text-slate-500 cursor-not-allowed';
+      }
+    }
+
+    // Web Audio API Synthesizer (No external audio file required)
+    function triggerAudioSiren() {
+      if (!audioAlarmEnabled) return;
+      try {
+        if (!audioContext) {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === 'suspended') {
+          audioContext.resume();
+        }
+        
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(880, audioContext.currentTime); // 880 Hz (A5 pitch)
+        osc.frequency.exponentialRampToValueAtTime(440, audioContext.currentTime + 0.25);
+        gain.gain.setValueAtTime(0.12, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.25);
+        
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start();
+        osc.stop(audioContext.currentTime + 0.25);
+      } catch (e) {
+        console.warn('Web Audio synthesis prevented by browser policy until user interaction.', e);
+      }
+    }
+
+    function toggleAudioMute() {
+      audioAlarmEnabled = !audioAlarmEnabled;
+      const icon = document.getElementById('audioMuteIcon');
+      const label = document.getElementById('audioMuteLabel');
+      if (audioAlarmEnabled) {
+        icon.className = 'fa-solid fa-volume-high text-cyan-400';
+        label.textContent = 'Sound Siren: ON';
+      } else {
+        icon.className = 'fa-solid fa-volume-xmark text-slate-500';
+        label.textContent = 'Sound Siren: MUTED';
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Bidirectional MQTT Commands
+    // -------------------------------------------------------------
+    function publishCommand(cmdObject) {
+      if (!isConnected || !mqttClient) {
+        alert('Dashboard is currently disconnected from MQTT broker. Please check connection bar.');
+        return;
+      }
+      const prefix = document.getElementById('topicPrefix').value.trim();
+      const topic = `${prefix}/control`;
+      const payload = JSON.stringify(cmdObject);
+
+      mqttClient.publish(topic, payload, (err) => {
+        if (err) {
+          console.error('[MQTT] Command dispatch failed:', err);
+          showNotification('Error transmitting command to node');
+        } else {
+          console.log(`[MQTT] Published to ${topic}: ${payload}`);
+          showNotification(`Command '${cmdObject.command}' dispatched`);
+        }
+      });
+    }
+
+    function sendSilenceCommand() {
+      publishCommand({ command: 'SILENCE' });
+    }
+
+    function sendSetThresholdCommand() {
+      const val = parseInt(document.getElementById('thresholdInput').value, 10);
+      if (isNaN(val) || val < 0 || val > 1023) {
+        alert('Please enter a valid threshold between 0 and 1023.');
+        return;
+      }
+      publishCommand({ command: 'SET_THRESHOLD', value: val });
+    }
+
+    function sendTestAlarmCommand() {
+      publishCommand({ command: 'TEST_ALARM' });
+    }
+
+    function sendVibrationTriggerToggle() {
+      const enabled = document.getElementById('vibTriggerToggle').checked;
+      publishCommand({ command: 'SET_VIBRATION_TRIGGER', enabled: enabled });
+    }
+
+    function syncThresholdInputs(source) {
+      const slider = document.getElementById('thresholdSlider');
+      const number = document.getElementById('thresholdInput');
+      if (source === 'slider') {
+        number.value = slider.value;
+      } else {
+        slider.value = number.value;
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Persistent Alert Incident Logging (localStorage + CSV)
+    // -------------------------------------------------------------
+    function recordAlertEvent(timestamp, faultSource, sound, threshold, vibration) {
+      const event = {
+        id: Date.now(),
+        time: timestamp,
+        fault: faultSource,
+        sound: sound,
+        threshold: threshold,
+        vibration: (vibration === 1 ? 'TRIGGERED (1)' : 'CLEAR (0)'),
+        actuator: 'BUZZER HIGH'
+      };
+
+      alertHistory.unshift(event);
+      if (alertHistory.length > 100) alertHistory.pop(); // Retain last 100 records
+      localStorage.setItem('ind4_alert_history', JSON.stringify(alertHistory));
+      renderAlertHistory();
+    }
+
+    function renderAlertHistory() {
+      const tbody = document.getElementById('alertTableBody');
+      const badge = document.getElementById('alertCountBadge');
+      badge.textContent = alertHistory.length;
+
+      if (alertHistory.length === 0) {
+        tbody.innerHTML = `
+          <tr id="emptyRowPlaceholder">
+            <td colspan="6" class="py-8 text-center text-slate-500 font-sans">
+              <i class="fa-solid fa-circle-check text-emerald-500 text-xl block mb-2"></i>
+              No safety threshold anomalies detected yet. System running smoothly.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = alertHistory.map(evt => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="py-2.5 px-3 text-slate-400">${evt.time}</td>
+          <td class="py-2.5 px-3 font-semibold text-rose-400">${evt.fault}</td>
+          <td class="py-2.5 px-3 font-bold text-cyan-400">${evt.sound}</td>
+          <td class="py-2.5 px-3 text-slate-300">${evt.threshold}</td>
+          <td class="py-2.5 px-3">${evt.vibration}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-semibold">${evt.actuator}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function clearAlertHistory() {
+      if (confirm('Clear all local incident logs from browser memory?')) {
+        alertHistory = [];
+        localStorage.removeItem('ind4_alert_history');
+        renderAlertHistory();
+      }
+    }
+
+    function exportAlertsCSV() {
+      if (alertHistory.length === 0) {
+        alert('No alert records available to export.');
+        return;
+      }
+      let csv = 'Timestamp,Fault_Classification,Sound_ADC,Threshold,Vibration_State,Actuator_State\n';
+      alertHistory.forEach(r => {
+        csv += `"${r.time}","${r.fault}",${r.sound},${r.threshold},"${r.vibration}","${r.actuator}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `IoT_OptionB_Alert_Log_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // -------------------------------------------------------------
+    // Tab Navigation & ThingSpeak Cloud REST Integration
+    // -------------------------------------------------------------
+    function switchHistoryTab(tab) {
+      const viewAlerts = document.getElementById('viewAlertHistory');
+      const viewTS = document.getElementById('viewThingSpeak');
+      const btnAlerts = document.getElementById('tabAlertsBtn');
+      const btnTS = document.getElementById('tabThingSpeakBtn');
+
+      if (tab === 'alerts') {
+        viewAlerts.classList.remove('hidden');
+        viewTS.classList.add('hidden');
+        btnAlerts.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-slate-950 transition';
+        btnTS.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition';
+      } else {
+        viewAlerts.classList.add('hidden');
+        viewTS.classList.remove('hidden');
+        btnTS.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-slate-950 transition';
+        btnAlerts.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition';
+        fetchThingSpeakFeed();
+      }
+    }
+
+    async function fetchThingSpeakFeed() {
+      const channelId = document.getElementById('tsChannelId').value.trim();
+      const container = document.getElementById('thingSpeakContainer');
+
+      if (!channelId) {
+        container.innerHTML = `
+          <div class="text-center py-6 text-slate-400">
+            <i class="fa-solid fa-cloud-arrow-up text-2xl text-slate-600 block mb-2"></i>
+            Please configure your <strong>ThingSpeak Channel ID</strong> in the top connection bar to pull periodic cloud feeds directly.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="text-center py-6 text-cyan-400">
+          <i class="fa-solid fa-circle-notch fa-spin text-2xl block mb-2"></i>
+          Fetching latest 16-second cloud logging feeds from ThingSpeak API...
+        </div>
+      `;
+
+      try {
+        const url = `https://api.thingspeak.com/channels/${channelId}/feeds.json?results=15`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP error ${resp.status}`);
+        const data = await resp.json();
+
+        if (!data.feeds || data.feeds.length === 0) {
+          container.innerHTML = `<div class="text-center py-6 text-slate-400">Channel found, but no feed data entries recorded yet.</div>`;
+          return;
+        }
+
+        let html = `
+          <div class="overflow-x-auto w-full">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-slate-900 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+                <tr>
+                  <th class="py-2 px-3">Entry ID</th>
+                  <th class="py-2 px-3">ThingSpeak Timestamp (UTC)</th>
+                  <th class="py-2 px-3">Field 1 (Sound)</th>
+                  <th class="py-2 px-3">Field 2 (Vibration)</th>
+                  <th class="py-2 px-3">Field 3 (Alert)</th>
+                  <th class="py-2 px-3">Field 4 (Threshold)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60 font-mono text-[11px]">
+        `;
+
+        data.feeds.slice().reverse().forEach(f => {
+          html += `
+            <tr class="hover:bg-slate-900/40">
+              <td class="py-2 px-3 text-cyan-400">#${f.entry_id}</td>
+              <td class="py-2 px-3 text-slate-400">${new Date(f.created_at).toLocaleString()}</td>
+              <td class="py-2 px-3 font-bold text-white">${f.field1 || '--'}</td>
+              <td class="py-2 px-3">${f.field2 === '1' ? '<span class="text-rose-400 font-bold">1 (HIGH)</span>' : '<span class="text-slate-400">0 (LOW)</span>'}</td>
+              <td class="py-2 px-3">${f.field3 === '1' ? '<span class="text-rose-400 font-bold">ALERT (1)</span>' : '<span class="text-emerald-400">SAFE (0)</span>'}</td>
+              <td class="py-2 px-3 text-slate-300">${f.field4 || '--'}</td>
+            </tr>
+          `;
+        });
+
+        html += `</tbody></table></div>`;
+        container.innerHTML = html;
+
+      } catch (err) {
+        container.innerHTML = `
+          <div class="text-center py-6 text-rose-400">
+            <i class="fa-solid fa-circle-exclamation text-xl block mb-2"></i>
+            Failed to query ThingSpeak API: ${err.message}. Ensure channel is public or CORS is permitted.
+          </div>
+        `;
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Utility Helpers
+    // -------------------------------------------------------------
+    function formatSecondsToHHMMSS(totalSeconds) {
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return [hours, minutes, seconds].map(v => v < 10 ? '0' + v : v).join(':');
+    }
+
+    function showNotification(msg) {
+      console.log(`[Dashboard Notification] ${msg}`);
+    }
+  </script>
+</body>
+</html>
